@@ -14,10 +14,12 @@
 只依赖 Python 3 标准库。钩子只看命令文字：先写进脚本文件再运行的删除，它看不到。备份和版本记录照样要有。
 
 判法只看命令文本，不猜它会删到哪：
-- 目标是盘根、用户目录、你填的工作文件夹、.git，或者格式化、清盘一类命令：不放行。
+- 目标是盘根、用户目录、系统目录（/etc、/usr、/System……）、你填的工作文件夹、.git，
+  或者格式化、清盘一类命令：不放行。
 - 其余所有递归删除——rm -r、Remove-Item -Recurse、rd /s、del /s、shutil.rmtree、
   git clean -f……：也不放行，让 Claude 把要删的列给你，你自己删。
-  唯一例外：每个目标都写成字面路径、而且都在 Claude 自己的临时草稿目录（Temp/claude/）下。
+  唯一例外：每个目标都写成字面路径、而且都在 Claude 自己的临时草稿目录下
+  （Windows 的 Temp/claude/，Linux 的 /tmp/claude-<uid>/，macOS 的 /var/folders/…/T/claude…/）。
 - 其他命令不表态，照常走权限流程。
 第二档原来用的是 ask（弹窗确认）。桌面 App 里实测没弹窗、命令直接跑了，所以改成不放行。
 """
@@ -60,6 +62,17 @@ DANGER = [
     re.compile(r"^\\\*?$"),                                  # \  \*   当前盘根
 ]
 
+# Mac / Linux：系统目录、/home 和 /Users 下某个用户的整个目录
+DANGER += [
+    re.compile(r"^/(home|users)([\\/]+[^\\/]+)?[\\/]*\*?$", re.I),     # /home  /home/someone  /Users/someone
+    re.compile(r"^~[\w.-]+[\\/]*\*?$"),                                  # ~someone
+    re.compile(r"^(/private)?/(etc|var|tmp)[\\/]*\*?$", re.I),
+    re.compile(r"^/(root|usr|bin|sbin|lib|lib32|lib64|opt|boot|dev|proc|sys|srv|mnt|media|snap|run"
+               r"|system|library|applications|private|volumes|cores)[\\/]*\*?$", re.I),
+    re.compile(r"^/volumes[\\/]+[^\\/]+[\\/]*\*?$", re.I),             # Mac 上某块盘
+    re.compile(r"^/usr[\\/]+local[\\/]*\*?$", re.I),
+]
+
 # 在这里填你自己的工作文件夹，整个删掉它会被直接拦下。Windows 写法和 Git Bash 写法都填上，例如：
 #   PROTECT = ["D:/work/my-project", "/d/work/my-project"]
 PROTECT = []
@@ -68,7 +81,13 @@ for _p in PROTECT:
     DANGER.append(re.compile("^" + re.escape(_p).replace("/", r"[\\/]+") + r"[\\/]*\*?$", re.I))
 
 # Claude 自己的临时草稿目录：每个目标都写成字面路径且都在这下面，才放行
-SCRATCH = re.compile(r"appdata[\\/]+local[\\/]+temp[\\/]+claude[\\/]+\S", re.I)
+#   Windows：…/AppData/Local/Temp/claude/…
+#   Linux：/tmp/claude-<uid>/…
+#   macOS：/private/var/folders/xx/yyyy/T/claude…/…（/var/… 和 /private/tmp/claude-<uid>/… 也认）
+SCRATCH = re.compile(
+    r"appdata[\\/]+local[\\/]+temp[\\/]+claude[\\/]+\S"
+    r"|^(/private)?/tmp/claude(-\d+)?/+[^/\s]"
+    r"|^(/private)?/var/folders/[^/\s]+/[^/\s]+/T/claude(-\d+)?/+[^/\s]", re.I)
 
 TOKEN = re.compile(r'"([^"]*)"|\'([^\']*)\'|(\S+)')
 
