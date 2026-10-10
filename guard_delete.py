@@ -8,7 +8,7 @@
    {"hooks": {"PreToolUse": [{"matcher": "Bash|PowerShell", "hooks": [
        {"type": "command", "command": "python \"C:/Users/你的用户名/.claude/hooks/guard_delete.py\"", "timeout": 10}]}]}}
    路径写完整的、用正斜杠；python 要能在终端里直接运行（不行就换成 python.exe 的完整路径）。
-3. 下面 PROTECT 里填上你自己的工作文件夹（不填也能用）。
+3. 下面 PROTECTED_DIRS 里填上你自己的工作文件夹（不填也能用）。
 4. 重开 Claude Code，在一个空的测试文件夹里让它递归删一次，确认被拦下再放心用。
 
 只依赖 Python 3 标准库。钩子只看命令文字：先写进脚本文件再运行的删除，它看不到。备份和版本记录照样要有。
@@ -74,9 +74,9 @@ DANGER += [
 ]
 
 # 在这里填你自己的工作文件夹，整个删掉它会被直接拦下。Windows 写法和 Git Bash 写法都填上，例如：
-#   PROTECT = ["D:/work/my-project", "/d/work/my-project"]
-PROTECT = []
-for _p in PROTECT:
+#   PROTECTED_DIRS = ["D:/work/my-project", "/d/work/my-project"]
+PROTECTED_DIRS = []
+for _p in PROTECTED_DIRS:
     _p = _p.replace("\\", "/").rstrip("/")
     DANGER.append(re.compile("^" + re.escape(_p).replace("/", r"[\\/]+") + r"[\\/]*\*?$", re.I))
 
