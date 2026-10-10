@@ -8,6 +8,7 @@ import glob
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -156,20 +157,27 @@ def test_bad_json_untouched():
 
 
 def test_protect_carried():
-    cfg = fresh()
-    run(cfg)
-    hook = os.path.join(cfg, "hooks", "guard_delete.py")
-    with open(hook, encoding="utf-8") as f:
-        src = f.read()
-    with open(hook, "w", encoding="utf-8") as f:
-        f.write(src.replace("PROTECT = []", 'PROTECT = ["D:/work/proj", "/d/work/proj"]', 1))
-    code, out = run(cfg)
-    with open(hook, encoding="utf-8") as f:
-        now = f.read()
-    check("重装：PROTECT 里填的工作文件夹保留", code == 0 and 'PROTECT = ["D:/work/proj", "/d/work/proj"]' in now, out)
-    check("重装：保留下来的 PROTECT 真生效", hook_says(cfg, "rm -rf /d/work/proj") == "deny")
-    check("重装：改过的旧钩子留了备份", len(glob.glob(hook + ".bak-*")) == 1)
-    shutil.rmtree(cfg)
+    """装过的那份里填了工作文件夹，重装要保留。旧名 PROTECT、新名 PROTECTED_DIRS 都要认。"""
+    with open(os.path.join(HERE, "guard_delete.py"), encoding="utf-8") as f:
+        new_name = "PROTECTED_DIRS" if re.search(r"^PROTECTED_DIRS\s*=", f.read(), re.M) else "PROTECT"
+    dirs = '["D:/work/proj", "/d/work/proj"]'
+    for old_name in ("PROTECTED_DIRS", "PROTECT"):
+        cfg = fresh()
+        run(cfg)
+        hook = os.path.join(cfg, "hooks", "guard_delete.py")
+        with open(hook, encoding="utf-8") as f:
+            src = f.read()
+        src = re.sub(r"^(PROTECTED_DIRS|PROTECT)\s*=\s*\[\s*\]", old_name + " = " + dirs, src, count=1, flags=re.M)
+        with open(hook, "w", encoding="utf-8") as f:
+            f.write(src)
+        code, out = run(cfg)
+        with open(hook, encoding="utf-8") as f:
+            now = f.read()
+        tag = "（已装的叫 %s）" % old_name
+        check("重装：填的工作文件夹保留" + tag, code == 0 and (new_name + " = " + dirs) in now, out)
+        check("重装：保留下来的工作文件夹真生效" + tag, hook_says(cfg, "rm -rf /d/work/proj") == "deny")
+        check("重装：改过的旧钩子留了备份" + tag, len(glob.glob(hook + ".bak-*")) == 1)
+        shutil.rmtree(cfg)
 
 
 def test_install_sh():

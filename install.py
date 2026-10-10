@@ -6,7 +6,7 @@
 
 做的事：
 1. 把 guard_delete.py 复制到 ~/.claude/hooks/guard_delete.py。
-   已装的那份里 PROTECT 填过工作文件夹的，原样搬到新版里。
+   已装的那份里 PROTECTED_DIRS（旧版叫 PROTECT）填过工作文件夹的，原样搬到新版里。
 2. 把 PreToolUse 钩子并进 ~/.claude/settings.json：别的设置、别的钩子一个不动；
    原文件先备份成 settings.json.bak-时间；JSON 坏了就报错停下，不碰它。
    钩子命令写的是跑本安装器的这个 Python 的完整路径，Claude Code 从哪启动都找得到。
@@ -150,21 +150,22 @@ def save_settings(path, settings, raw):
     write_atomic(path, data)
 
 
-PROTECT_RX = re.compile(r"^PROTECT\s*=\s*\[.*?\]\s*$", re.M | re.S)
+# 受保护的工作文件夹列表。旧版变量叫 PROTECT，新版叫 PROTECTED_DIRS，两个都认
+PROTECT_RX = re.compile(r"^(PROTECTED_DIRS|PROTECT)\s*=\s*(\[.*?\])\s*$", re.M | re.S)
 
 
 def carry_protect(new_src, old_path):
-    """已装的那份里 PROTECT 填了东西，就搬到新版里。"""
+    """已装的那份里 PROTECTED_DIRS 填了东西，就搬到新版里（名字用新版的）。"""
     if not os.path.exists(old_path):
         return new_src, False
     with open(old_path, "rb") as f:
         old = f.read().decode("utf-8", "replace")
     m = PROTECT_RX.search(old)
-    if not m or re.fullmatch(r"PROTECT\s*=\s*\[\s*\]", m.group(0).strip()):
+    if not m or re.fullmatch(r"\[\s*\]", m.group(2)):
         return new_src, False
     if not PROTECT_RX.search(new_src):
-        raise Fail("新版 guard_delete.py 里找不到 PROTECT，没法搬你填过的工作文件夹；没装。")
-    return PROTECT_RX.sub(lambda _: m.group(0).strip(), new_src, count=1), True
+        raise Fail("新版 guard_delete.py 里找不到 PROTECTED_DIRS，没法搬你填过的工作文件夹；没装。")
+    return PROTECT_RX.sub(lambda n: n.group(1) + " = " + m.group(2), new_src, count=1), True
 
 
 def self_check(python, hook_path):
@@ -197,7 +198,7 @@ def install(cfg, source, python):
             if f.read() != new_src.encode("utf-8"):
                 shutil.copy2(hook_path, hook_path + ".bak-" + stamp())
     write_atomic(hook_path, new_src.encode("utf-8"))
-    say("钩子已放到 " + hook_path + ("（PROTECT 里你填的工作文件夹已原样保留）" if carried else ""))
+    say("钩子已放到 " + hook_path + ("（PROTECTED_DIRS 里你填的工作文件夹已原样保留）" if carried else ""))
 
     self_check(python, hook_path)
 

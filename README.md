@@ -19,7 +19,7 @@ curl -fsSL https://raw.githubusercontent.com/OrientLinden/claude-delete-guard/ma
 
 装完**重开 Claude Code** 才生效。建议在一个空的测试文件夹里让它递归删一次，确认被拦下再放心用。
 
-重复运行就是升级到最新版；`guard_delete.py` 里 `PROTECT` 填过的工作文件夹会原样保留。
+重复运行就是升级到最新版；`guard_delete.py` 里 `PROTECTED_DIRS` 填过的工作文件夹会原样保留（旧版里叫 `PROTECT` 的也认）。
 
 ## 卸载
 
