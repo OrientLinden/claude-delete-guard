@@ -40,10 +40,20 @@ RECURSIVE = [
     ("Node 递归删除", re.compile(r"\brm(Sync)?\s*\(" + SEG + r"recursive\s*:\s*true")),
     (".NET 递归删除", re.compile(r"Directory\]?::Delete\s*\(|Directory\.Delete\s*\(", re.I)),
     ("git clean", re.compile(r"\bgit\s+clean\b" + SEG + r"\s-[a-zA-Z]*f")),
+    # macOS／Linux 的 find 删除：find … -delete、find … -exec rm …
+    ("find -delete", re.compile(r"(?<![\w-])find\b" + SEG + r"\s-delete\b")),
+    ("find -exec rm", re.compile(r"(?<![\w-])find\b" + SEG + r"\s-(exec|execdir|ok|okdir)\s+(\S*/)?rm\b")),
 ]
 
 DISK = re.compile(
     r"(?<![\w-])(format\s+[a-z]:|diskpart\b|cipher\s+/w|clear-disk\b|format-volume\b|remove-partition\b|initialize-disk\b)",
+    re.I)
+
+# macOS／Linux 的格式化、清盘：dd 写到磁盘设备、mkfs／newfs、diskutil 抹盘
+DISK_UNIX = re.compile(
+    r"(?<![\w-])dd\b" + SEG + r"\bof=[\"']?(/dev/(?!(null|zero|stdout|stderr|tty|random|urandom)\b|fd/|pts/)|\\\\\.\\physicaldrive)"
+    r"|(?<![\w.-])(mkfs|mke2fs|newfs)([._]\w+)?(?![\w-])"
+    r"|(?<![\w-])diskutil\s+(apfs\s+)?(erase\w*|zero\w*|randomdisk|secureerase|partitiondisk|reformat|deletecontainer)\b",
     re.I)
 
 # 递归删除的目标若是这些，直接不放行
@@ -91,7 +101,7 @@ def classify(command):
     """返回 (decision, reason)；decision 是 None 或 'deny'。"""
     if not command:
         return None, ""
-    if DISK.search(command):
+    if DISK.search(command) or DISK_UNIX.search(command):
         return "deny", "格式化或清盘类命令，钩子一律不放行。"
     hits = []
     for name, rx in RECURSIVE:
