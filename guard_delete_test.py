@@ -147,6 +147,61 @@ def test_cases():
     check("10-06 原命令也拦", d == "deny", (d, r))
 
 
+# macOS／Linux 上原来漏拦的：find 删除算递归删除；dd 写磁盘、mkfs、diskutil 抹盘算格式化清盘
+UNIX_RECURSIVE_DENY = [
+    "find . -name '*.pyc' -delete",
+    "find /tmp/build -type f -delete",
+    "find build -mindepth 1 -delete",
+    "find . -type d -name __pycache__ -exec rm -rf {} +",
+    "find src -name '*.o' -exec rm {} \\;",
+    "find . -name '*.log' -execdir /bin/rm -f {} \\;",
+    "cd proj && find out -delete && ls",
+]
+
+UNIX_DISK_DENY = [
+    "dd if=/dev/zero of=/dev/sda bs=1M",
+    "sudo dd if=ubuntu.iso of=/dev/disk2 bs=4m",
+    "dd if=/dev/urandom of=/dev/rdisk3",
+    "dd of=/dev/nvme0n1 if=image.img",
+    'dd if=x.img of="/dev/mmcblk0"',
+    "dd if=/dev/zero of=\\\\.\\PhysicalDrive1",
+    "mkfs.ext4 /dev/sdb1",
+    "sudo mkfs -t vfat /dev/sdc1",
+    "mke2fs /dev/sdb1",
+    "newfs_msdos /dev/disk2s1",
+    "diskutil eraseDisk APFS Blank /dev/disk2",
+    "diskutil eraseVolume JHFS+ Untitled disk2s2",
+    "diskutil zeroDisk disk3",
+    "diskutil secureErase 0 disk3",
+    "diskutil partitionDisk disk2 GPT JHFS+ New 0b",
+    "diskutil apfs deleteContainer disk4",
+]
+
+UNIX_PASS = [
+    "find . -name '*.py'",
+    "find . -type f -exec grep -l foo {} +",
+    "find . -name '*.md' -print",
+    "dd if=/dev/zero of=test.img bs=1M count=10",
+    "dd if=/dev/sda of=backup.img",
+    "dd if=/dev/urandom of=/dev/null count=1",
+    "diskutil list",
+    "diskutil info disk0",
+    "ls /sbin | grep mkfs-helper",
+]
+
+
+def test_unix_cases():
+    for c in UNIX_RECURSIVE_DENY:
+        d, r = classify(c)
+        check("拦（find 删除）  " + c, d == "deny", (d, r))
+    for c in UNIX_DISK_DENY:
+        d, r = classify(c)
+        check("拦（格式化清盘）  " + c, d == "deny" and "格式化" in r, (d, r))
+    for c in UNIX_PASS:
+        d, r = classify(c)
+        check("放行  " + c, d is None, (d, r))
+
+
 # Mac / Linux：系统目录、/home、/Users 下某个用户的整个目录
 UNIX_DENY = [
     "rm -rf /home",
@@ -259,6 +314,7 @@ def history():
 
 if __name__ == "__main__":
     test_cases()
+    test_unix_cases()
     test_unix()
     test_hook_io()
     print(f"\n用例 {OK} 过 / {FAIL} 不过")
