@@ -202,6 +202,66 @@ def test_unix_cases():
         check("放行  " + c, d is None, (d, r))
 
 
+# Mac / Linux：系统目录、/home、/Users 下某个用户的整个目录
+UNIX_DENY = [
+    "rm -rf /home",
+    "rm -rf /home/someone",
+    "rm -rf /home/someone/",
+    "rm -rf /home/*",
+    "rm -rf /Users/someone",
+    'rm -rf "/Users/someone/"',
+    "rm -rf /Users",
+    "rm -rf ~someone",
+    "rm -rf /etc",
+    "rm -rf /usr",
+    "rm -rf /usr/local",
+    "rm -rf /var",
+    "rm -rf /tmp",
+    "rm -rf /root",
+    "rm -rf /opt/*",
+    "sudo rm -rf /System",
+    "rm -rf /Library",
+    "rm -rf /Applications",
+    "rm -rf /private/var",
+    "rm -rf /private/etc",
+    "rm -rf /Volumes/Backup",
+    "rm -rf /tmp/claude-0/x /etc",                 # 一个在草稿目录，一个是系统目录
+]
+
+UNIX_SP = "/tmp/claude-1000/-home-someone-proj/0b6f2c4e/scratchpad"
+MAC_SP = "/private/var/folders/x8/ab12cd34ef/T/claude-501/-Users-someone-proj/0b6f2c4e/scratchpad"
+
+UNIX_SCRATCH_PASS = [
+    f"rm -rf {UNIX_SP}/out",
+    f'rm -rf "{UNIX_SP}/frames" {UNIX_SP}/tmp',
+    f"rm -rf {MAC_SP}/out",
+    f"rm -rf {MAC_SP.replace('/private', '', 1)}/out",   # 不带 /private 的 /var/folders 写法
+    "rm -rf /private/tmp/claude-501/proj/sess/scratchpad/x",
+]
+
+UNIX_SCRATCH_DENY = [
+    "rm -rf /tmp/build",                             # /tmp 下但不是 claude 的
+    "rm -rf /tmp/claude-1000",                       # 草稿目录本身的根
+    f"rm -rf {UNIX_SP}/../../..",
+    f"rm -rf {UNIX_SP}/out ~/proj",
+    "rm -rf /home/someone/tmp/claude-0/x",           # 路径中间碰巧有 tmp/claude
+    "rm -rf /private/var/folders/x8/ab12cd34ef/T/other/x",
+    "rm -rf /home/someone/proj/build",               # 普通子目录：递归删除照样拦
+]
+
+
+def test_unix():
+    for c in UNIX_DENY:
+        d, r = classify(c)
+        check("拦（Mac/Linux 危险目标）  " + c, d == "deny" and "目标是" in r, (d, r))
+    for c in UNIX_SCRATCH_PASS:
+        d, r = classify(c)
+        check("放行（Mac/Linux 草稿目录）  " + c, d is None, (d, r))
+    for c in UNIX_SCRATCH_DENY:
+        d, r = classify(c)
+        check("拦（Mac/Linux 假草稿目录）  " + c, d == "deny", (d, r))
+
+
 def test_hook_io():
     """按钩子的真实方式调一次：stdin 进 JSON，stdout 出 JSON。"""
     py = sys.executable
@@ -255,6 +315,7 @@ def history():
 if __name__ == "__main__":
     test_cases()
     test_unix_cases()
+    test_unix()
     test_hook_io()
     print(f"\n用例 {OK} 过 / {FAIL} 不过")
     if "--history" in sys.argv:
